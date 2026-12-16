@@ -1,0 +1,8 @@
+/Manifest*.toml
+/examples/Manifest*.toml
+/build/
+/benchmark/results/
+*.jl.mem
+*.cov
+/.vscode/
+.DS_Store

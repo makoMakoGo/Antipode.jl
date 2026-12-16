@@ -1,0 +1,10 @@
+[deps]
+Antipode = "35db3b12-cc65-4913-98f2-4ae460a2fdf3"
+HomotopyContinuation = "f213a82b-91d6-5c5d-acf7-10f1c761b327"
+
+[sources]
+Antipode = {path = ".."}
+
+[compat]
+HomotopyContinuation = "=2.24.1"
+julia = "1.11"
