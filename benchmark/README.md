@@ -3,7 +3,7 @@
 The main solver and its tests use Julia alone. This optional comparison
 reuses the original experiment driver's Python process timer, the
 direction matcher, and the independent integer checker. It reads the
-archived C++ and HC.jl runs without calling those solvers. The reference
+archived HC.jl runs without calling that solver. The reference
 checkout must contain `experiments/data/sec5*/raw.zip`, its checksums,
 the experiment scripts, and `experiments/verify.py`.
 
@@ -21,9 +21,9 @@ julia --project=benchmark -e "using Pkg; Pkg.instantiate()"
 python -B benchmark/compare.py /path/to/PRISM
 ```
 
-Use `--sections sec51` for the 12 structured inputs. Without this option
-the script also runs 150 random inputs and the 30 runs of Section 5.3,
-including the degenerate control. Each response is checkpointed before
+Use `--sections sec51` for the eleven examples. Without this option
+the script also runs the 150 random tensors and the 25 dense cubics.
+Each response is checkpointed before
 checking the returned isolations. Results go under `build/results` by
 default. Use a separate `--out` directory when changing the solver.
 A fingerprint of the package and Julia driver prevents mixing different
@@ -59,11 +59,8 @@ count, full intervals, per-chart box counts and elapsed seconds.
 The paper driver stays single-threaded. A read-only audit uses the
 fingerprint stored in the recorded run's `run.json` when available.
 
-The archived C++ times include a Python request and reply through the
-worker's JSON interface. HC.jl times include equation construction, the
-default solve and real-solution extraction. The different interfaces and
-residual compilation costs, particularly on tiny problems, affect the
-comparison. These timings do not measure an intrinsic language speedup.
+HC.jl times include equation construction, the solve and real-solution
+extraction. Compilation costs can be significant for small examples.
 
 ## Correctness
 

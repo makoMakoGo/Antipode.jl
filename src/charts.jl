@@ -31,6 +31,17 @@ function Chart(f::Form, j::Int)
     return Chart(j, free, g, q)
 end
 
+# Independent output polynomials for general tensors. No gradient is taken.
+function Chart(f::TensorMap, j::Int)
+    free = [i for i in 1:f.n if i != j]
+    components = [Monomial[] for _ in 1:f.n]
+    for t in f.terms
+        factors = [(k,t.powers[i]) for (k,i) in pairs(free) if t.powers[i] > 0]
+        push!(components[t.row], Monomial(t.c, factors))
+    end
+    return Chart(j, free, components[free], components[j])
+end
+
 coefficient(t::Monomial, ::Type{Float64}) = mid(t.c)
 coefficient(t::Monomial, ::Type{Interval}) = t.c
 
@@ -91,7 +102,7 @@ function same(a::Isolation, b::Isolation)
     return all(i -> i == b.pivot || inside(a.inner[i]/t, b.outer[i]), eachindex(a.inner))
 end
 
-function recover(f::Form, r::Isolation, index::Int, tol::Float64)
+function recover(f, r::Isolation, index::Int, tol::Float64)
     norm2 = sum(square, r.inner)
     len = Interval(down(sqrt(norm2.lo)), up(sqrt(norm2.hi)))
     x = [v/len for v in r.inner]
@@ -101,7 +112,7 @@ function recover(f::Form, r::Isolation, index::Int, tol::Float64)
         for (k,p) in pairs(term.powers)
             p == 0 || (t *= power(x[k], p))
         end
-        value += t
+        value += (term isa MapTerm ? x[term.row]*t : t)
     end
     up(max(width(value), width(x))) <= tol || throw(Unresolved("insufficient precision for tol"))
     return Eigenpair(value, x, index)
@@ -120,6 +131,6 @@ function identify(f, records, tol)
         end
         seen || push!(roots, recover(f, a, i, tol))
     end
-    isempty(roots) && throw(Unresolved("no isolated direction"))
+    f isa Form && isempty(roots) && throw(Unresolved("no isolated direction"))
     return roots
 end

@@ -51,7 +51,8 @@ end
     A[1,2,2] = A[2,1,2] = A[2,2,1] = 1
     @test eigenvectors(zeig(A)) ≈ eigenvectors(r)
     A[2,1,2] = 2
-    @test_throws ArgumentError zeig(A)
+    @test_throws ArgumentError Form(A)
+    check_result(zeig(A),2,3)
 end
 
 @testset "Orders, dimensions and representations" begin
@@ -143,3 +144,4 @@ end
 include("bounds.jl")
 include("coverage.jl")
 include("threading.jl")
+include("maps.jl")

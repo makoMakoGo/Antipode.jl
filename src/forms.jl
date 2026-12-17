@@ -58,7 +58,9 @@ function Form(f::MP.AbstractPolynomialLike, x::AbstractVector)
     return Form(length(x), (term(t) for t in MP.terms(f)))
 end
 
-function Form(A::AbstractArray{<:Real})
+Form(A::AbstractArray{<:Real}) = array_input(A, true)
+
+function array_input(A, require_symmetric)
     Base.require_one_based_indexing(A)
     m = ndims(A)
     n = size(A, 1)
@@ -74,10 +76,82 @@ function Form(A::AbstractArray{<:Real})
         key = Tuple(a)
         c, count = get(entries, key, (A[index], 0))
         isfinite(c) || throw(ArgumentError("expected finite tensor entries"))
-        c == A[index] || throw(ArgumentError("tensor must be symmetric"))
+        if c != A[index]
+            require_symmetric && throw(ArgumentError("Form requires symmetry. Use zeig(A) for general tensors"))
+            return TensorMap(A)
+        end
         entries[key] = (c, count + 1)
     end
     return Form(n, ((Rational{BigInt}(c)*r, powers) for (powers,(c,r)) in entries if !iszero(c)))
+end
+
+struct MapTerm
+    row::Int
+    c::Interval
+    powers::Vector{Int}
+end
+
+"""
+    TensorMap(A)
+    TensorMap(g, x)
+    TensorMap(n, terms)
+
+Homogeneous map g(x) = A x^(m-1) with the first tensor index free.
+Each term is (output index, coefficient, input exponents). Only input
+indices commute. Components may vanish, but the entire map must be nonzero.
+"""
+struct TensorMap
+    n::Int
+    m::Int
+    terms::Vector{MapTerm}
+    function TensorMap(n::Integer, terms)
+        n >= 2 || throw(ArgumentError("at least two variables are required"))
+        coeff = Dict{Tuple{Int,Vector{Int}},Rational{BigInt}}()
+        for (i,c,powers) in terms
+            i isa Integer && 1 <= i <= n || throw(ArgumentError("invalid output index"))
+            a = Int[p for p in powers]
+            length(a) == n && all(>=(0),a) || throw(ArgumentError("invalid exponents"))
+            c isa Union{Integer,Rational,AbstractFloat} && isfinite(c) ||
+                throw(ArgumentError("expected a finite real coefficient"))
+            key = (Int(i),a)
+            coeff[key] = get(coeff,key,0) + Rational{BigInt}(c)
+        end
+        ts = [MapTerm(i,bracket(c),a) for ((i,a),c) in coeff if !iszero(c)]
+        isempty(ts) && throw(ArgumentError("the zero map has infinitely many directions"))
+        sort!(ts, by=t -> (t.row,t.powers))
+        p = sum(widen,ts[1].powers)
+        2 <= p < min(Int64(2)^53,typemax(Int)) || throw(ArgumentError("unsupported degree $p"))
+        all(t -> sum(widen,t.powers) == p, ts) || throw(ArgumentError("expected a homogeneous map"))
+        new(n,p+1,ts)
+    end
+end
+
+function TensorMap(A::AbstractArray{<:Real})
+    Base.require_one_based_indexing(A)
+    n = size(A,1)
+    ndims(A) >= 3 && n >= 2 && all(==(n),size(A)) ||
+        throw(ArgumentError("expected an n × ⋯ × n tensor"))
+    function term(index)
+        a = zeros(Int,n)
+        for j in Base.tail(Tuple(index))
+            a[j] += 1
+        end
+        return index[1], A[index], a
+    end
+    return TensorMap(n, (term(i) for i in CartesianIndices(A) if !iszero(A[i])))
+end
+
+function TensorMap(g::AbstractVector, x::AbstractVector)
+    Base.require_one_based_indexing(g,x)
+    length(g) == length(x) && allunique(x) || throw(ArgumentError("check variables and map dimension"))
+    function term(i,t)
+        a = [MP.degree(t,v) for v in x]
+        sum(a) == MP.degree(t) || throw(ArgumentError("a variable of the map is missing"))
+        return i, MP.coefficient(t), a
+    end
+    terms(i) = g[i] isa Real ? (iszero(g[i]) ? () : throw(ArgumentError("unexpected constant"))) :
+               MP.terms(g[i])
+    return TensorMap(length(x), (term(i,t) for i in eachindex(g) for t in terms(i)))
 end
 
 struct Isolation
@@ -136,9 +210,17 @@ end
 eigenvalues(r::Result) = [mid(v.value) for v in enclosures(r)]
 
 """Matrix of midpoint representatives. Each column corresponds to one eigenvalue."""
-eigenvectors(r::Result) = stack(mid.(v.vector) for v in enclosures(r))
+function eigenvectors(r::Result)
+    roots = enclosures(r)
+    isempty(roots) && return Matrix{Float64}(undef, length(r.stats.chartnodes), 0)
+    return stack(mid.(v.vector) for v in roots)
+end
 
 function Base.show(io::IO, r::Result)
     print(io, "Antipode ", r.status, " (", r.stats.nodes, " boxes, ", r.stats.method, ")")
-    iscomplete(r) ? print(io, ", ", length(r.roots), " real eigendirections") : print(io, ", ", r.reason)
+    if iscomplete(r)
+        print(io, ", ", length(r.roots), " real eigendirection", length(r.roots) == 1 ? "" : "s")
+    else
+        print(io, ", ", r.reason)
+    end
 end

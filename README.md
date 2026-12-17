@@ -1,6 +1,6 @@
 # Antipode.jl
 
-**Antipode.jl** is a Julia package for computing all real Z-eigenpairs of symmetric tensors by subdivision in real projective space.
+**Antipode.jl** is a Julia package for computing all real Z-eigenpairs of real tensors, including nonsymmetric ones by subdivision in real projective space.
 
 [User guide](docs/guide.md) · [Examples](examples/) · [Method](docs/method.md) · [中文](README_zh.md)
 
@@ -38,5 +38,7 @@ enclosures(result)        # certified intervals for each eigenpair
 ```
 
 A `COMPLETE` result certifies that the list contains every real eigendirection exactly once. If the search returns `UNRESOLVED`, inspect `result.reason`.
+
+For a general tensor call `zeig(A)` with the first index free, or supply the component polynomials directly as `zeig(g, x)`. A complete list may be empty. See the [nonsymmetric example](examples/nonsymmetric.jl).
 
 See the [user guide](docs/guide.md) for tensor inputs, multithreading, and solver options.

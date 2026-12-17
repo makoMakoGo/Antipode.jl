@@ -68,11 +68,13 @@ end
 function taylor_capacity(f)
     f.m <= 128 && all(t -> mag(t.c) <= 0x1p350, f.terms) || return 0
     count, d = 1.0, f.n-1
+    # Each map layer holds d independent polynomials instead of one potential.
+    bytes = 56.0*d + 2 + (f isa TensorMap ? 16.0*d : 0.0)
     for i in 1:f.m
         count *= 1+d/i
-        count*(56.0*d+2)*48 <= 384*1024^2 || return 0
+        count*bytes*48 <= 384*1024^2 || return 0
     end
-    return floor(Int, (384*1024^2)/(count*(56.0*d+2)*48))
+    return floor(Int, (384*1024^2)/(count*bytes*48))
 end
 
 function plan(f, method, threading)
@@ -154,12 +156,16 @@ end
 """
     zeig(f, x; threading=true, tol=1e-8, maxboxes=0, timeout=Inf, method=:auto)
     zeig(A; kwargs...)
+    zeig(g::AbstractVector, x; kwargs...)
+    zeig(map::TensorMap; kwargs...)
     zeig(form::Form; kwargs...)
 
-Enclose all real Z-eigenpairs of a real symmetric tensor, with one unit
+Enclose all real Z-eigenpairs of a real tensor, with one unit
 representative per projective direction. For the opposite representative,
 multiply the eigenvalue by (-1)^m. The accuracy target `tol` is an absolute
-upper bound on each returned interval width.
+upper bound on each returned interval width. Arrays contract all indices
+except the first. A vector g specifies the contraction directly. A scalar
+form f specifies the symmetric case g = grad(f)/m.
 
 By default, charts and independent dense subtrees run on Julia's worker pool.
 Start Julia with `--threads=auto` or a worker count. Use `threading=false`
@@ -171,7 +177,7 @@ contraction for sparse or large forms. `maxboxes=0` leaves the search
 unlimited. `timeout` is a cooperative time limit in seconds. An unfinished
 search yields `:UNRESOLVED` with no eigenpairs. Check `iscomplete` first.
 """
-function zeig(f::Form; threading::Bool=true, tol::Real=1e-8, maxboxes::Integer=0,
+function zeig(f::Union{Form,TensorMap}; threading::Bool=true, tol::Real=1e-8, maxboxes::Integer=0,
               timeout::Real=Inf, method::Symbol=:auto)
     isfinite(tol) && Float64(tol) > 0 || throw(ArgumentError("tol must be finite and positive"))
     maxboxes >= 0 && timeout >= 0 || throw(ArgumentError("negative search budget"))
@@ -191,4 +197,5 @@ function zeig(f::Form; threading::Bool=true, tol::Real=1e-8, maxboxes::Integer=0
     end
 end
 zeig(f::MP.AbstractPolynomialLike, x::AbstractVector; kwargs...) = zeig(Form(f,x); kwargs...)
-zeig(A::AbstractArray{<:Real}; kwargs...) = zeig(Form(A); kwargs...)
+zeig(g::AbstractVector, x::AbstractVector; kwargs...) = zeig(TensorMap(g,x); kwargs...)
+zeig(A::AbstractArray{<:Real}; kwargs...) = zeig(array_input(A,false); kwargs...)

@@ -47,14 +47,14 @@ function TaylorIndex(d, m)
                        P,Q,binomial(d+2,2))
 end
 
-struct Jet
+struct Jet{P}
     c::Vector{Float64}
     w::Vector{Float64}
-    p::Box
+    p::P  # scalar potential or one column per free output
     q::Box
 end
 
-function Jet(ix, f, chart)
+function Jet(ix, f::Form, chart)
     p = zeros(Interval,length(ix.parent))
     q = zeros(Interval,ix.P)
     for t in f.terms
@@ -68,6 +68,29 @@ function Jet(ix, f, chart)
     end
     return Jet(zeros(ix.d), ones(ix.d), p, q)
 end
+function Jet(ix, f::TensorMap, chart)
+    g = zeros(Interval,ix.P,ix.d)
+    q = zeros(Interval,ix.P)
+    function fill_component!(v,terms)
+        for t in terms
+            k = 1
+            for (i,e) in t.factors, _ in 1:e
+                k = ix.raise[k,i]
+            end
+            # With fixed degree the dropped pivot exponent is unique.
+            v[k] = t.c
+        end
+    end
+    for i in 1:ix.d
+        fill_component!(view(g,:,i),chart.g[i])
+    end
+    fill_component!(q,chart.q)
+    return Jet(zeros(ix.d),ones(ix.d),g,q)
+end
+
+@inline component(x::Jet{Box},ix,k,i) = x.p[ix.raise[k,i]]*ix.gain[k,i]
+@inline component(x::Jet{Matrix{Interval}},ix,k,i) = x.p[k,i]
+
 Base.copy(x::Jet) = Jet(copy(x.c), copy(x.w), copy(x.p), copy(x.q))
 
 # Translation uses dyadic shifts. Every intermediate coefficient remains an
@@ -87,26 +110,35 @@ end
 end
 @inline axpy_iv(a,k,b) = (iszero(b) || iszero(k)) ? a : fused_iv(a,k,b)
 
+# A polynomial of degree m-1 uses the same Pascal passes as q.
+@inline function shift_component!(y, x, ix, j, t)
+    @inbounds for k in ix.Q:-1:1
+        y[k] = axpy_iv(x[k], t, y[ix.raise[k,j]])
+    end
+    @inbounds for (i,k) in ix.repeat_q[j]
+        y[i] = axpy_iv(y[i], t, y[k])
+    end
+end
+
 function translate!(y::Jet, x::Jet, ix::TaylorIndex, j, right)
     copyto!(y.c, x.c)
     copyto!(y.w, x.w)
     y.w[j] *= 0.5
     t = right ? y.w[j] : -y.w[j]
     y.c[j] += t
-    @inbounds begin
-        for k in ix.P:-1:1
+    if x.p isa Box
+        @inbounds for k in ix.P:-1:1
             y.p[k] = axpy_iv(x.p[k], t, y.p[ix.raise[k,j]])
         end
-        for (i,k) in ix.repeat_p[j]
+        @inbounds for (i,k) in ix.repeat_p[j]
             y.p[i] = axpy_iv(y.p[i], t, y.p[k])
         end
-        for k in ix.Q:-1:1
-            y.q[k] = axpy_iv(x.q[k], t, y.q[ix.raise[k,j]])
-        end
-        for (i,k) in ix.repeat_q[j]
-            y.q[i] = axpy_iv(y.q[i], t, y.q[k])
+    else
+        for i in 1:ix.d
+            shift_component!(view(y.p,:,i),view(x.p,:,i),ix,j,t)
         end
     end
+    shift_component!(y.q,x.q,ix,j,t)
     return nothing
 end
 

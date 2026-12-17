@@ -2,16 +2,15 @@
 
 [Home](../README.md) · [Method](method.md) · [Examples](../examples/)
 
-Antipode computes all real Z-eigendirections of a real symmetric tensor of
+Antipode computes all real Z-eigendirections of a real tensor of
 order `m ≥ 3` and dimension `n ≥ 2`. The solver is written in Julia. Its
 search, interval arithmetic, root isolation and identification of repeated
 directions run in the Julia process.
 
-For the homogeneous form `f(x) = A x^m`, each result encloses a pair
-satisfying
+With the first tensor index free, each result encloses a pair satisfying
 
 ```math
-\nabla f(x) = m \lambda x, \qquad x^\mathsf{T}x=1.
+g(x)=A x^{m-1} = \lambda x, \qquad x^\mathsf{T}x=1.
 ```
 
 We report one representative per real line. Its opposite is
@@ -94,9 +93,24 @@ s = zeig(A)
 ```
 
 Use `Form(f,x)` to prepare a polynomial once. The variable order is explicit.
-A symmetric array must have equal entries under every permutation of
-its indices. For high orders, use the polynomial or term representation to avoid
-materializing an array of size `n^m`.
+Scalar forms and `Form(A)` describe symmetric tensors with `g = grad(f)/m`.
+For general arrays `zeig(A)` contracts all indices except the first.
+Only permutations of the last `m-1` indices can be combined. Passing
+the scalar form `x' * g(x)` loses information for a nonsymmetric map.
+
+```julia
+@var a b
+r = zeig([b^2, 3*a*b], [a,b])
+map2 = TensorMap(2, [(1,1,(0,2)), (2,3,(1,1))])
+s = zeig(map2; method=:taylor)
+```
+
+A vector of polynomials or a `TensorMap(n, terms)` avoids allocating
+`n^m` entries. Each triple gives the output index, coefficient and
+exponent vector of one component monomial. The common degree is `m-1`.
+The zero map has infinitely many directions and is rejected.
+Both search methods accept general maps. A certified empty list gives
+an `n × 0` eigenvector matrix and no eigenvalues.
 
 Integer and rational inputs are enclosed exactly or between adjacent
 binary64 numbers. A floating input denotes the value already stored in the
@@ -151,6 +165,7 @@ import HomotopyContinuation as HC
 HC.@var z[1:2]
 f = z[1]^3 + 2*z[2]^3
 r = zeig(f, z)
+s = zeig([z[2]^2, 3*z[1]*z[2]], z)
 ```
 
 [The comparison example](../examples/compare_hc.jl) builds the normalized

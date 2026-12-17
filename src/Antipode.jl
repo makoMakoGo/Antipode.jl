@@ -3,7 +3,7 @@ module Antipode
 using DynamicPolynomials: @polyvar as @var
 import MultivariatePolynomials as MP
 
-export @var, Form, zeig, iscomplete, eigenvalues, eigenvectors, enclosures
+export @var, Form, TensorMap, zeig, iscomplete, eigenvalues, eigenvectors, enclosures
 
 include("intervals.jl")
 include("forms.jl")

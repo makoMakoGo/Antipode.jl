@@ -1,8 +1,8 @@
-# Many Newton and Krawczyk evaluations use the same gradient polynomials.
+# Many Newton and Krawczyk evaluations use the same component polynomials.
 # Form all monomials once per point or box and reuse them in every row.
-struct DenseSystem
+struct DenseSystem{J<:Jet}
     index::TaylorIndex
-    top::Jet
+    top::J
     coeffs::Matrix{Interval}
     approx::Matrix{Float64}
     values::Box
@@ -13,7 +13,7 @@ function DenseSystem(ix, f, chart)
     top = Jet(ix,f,chart)
     G = zeros(Interval, ix.P, ix.d+1)
     for j in 1:ix.d, k in 1:ix.P
-        G[k,j] = top.p[ix.raise[k,j]]*ix.gain[k,j]
+        G[k,j] = component(top,ix,k,j)
     end
     G[:,end] .= top.q
     DenseSystem(ix, top, G, mid.(G), zeros(Interval,ix.P), zeros(ix.P))

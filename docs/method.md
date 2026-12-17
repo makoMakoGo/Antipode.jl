@@ -1,23 +1,24 @@
-# From a homogeneous form to a certified list
+# From a homogeneous map to a certified list
 
 ## Projective charts
 
-Let $f$ be the homogeneous form of a symmetric tensor of order $m$. For any
-real eigenline choose an index $j$ of largest absolute coordinate and scale
-that coordinate to one. Write $z$ for the remaining $n-1$ coordinates. The
-result lies in $[-1,1]^{n-1}$. Searching the $n$ closed cubes therefore
-covers every line, including ties.
-
-With $p(z)=f|_{x_j=1}$ and $q(z)=(\partial_j f)|_{x_j=1}$ the chart
-equations and their Jacobian are
+Let $g(x)=A x^{m-1}$ with the first index free. For any real eigenline
+choose an index $j$ of largest absolute coordinate and scale that
+coordinate to one. Write $z$ for the remaining $n-1$ coordinates.
+The $n$ closed cubes $[-1,1]^{n-1}$ cover every line, including ties.
+Restrict $g$ to $x_j=1$, writing $q$ for output $j$ and $h$ for the
+other outputs in coordinate order. The equations and their Jacobian are
 
 $$
-F(z)=\nabla p(z)-z q(z),\qquad
-J(z)=\nabla^2 p(z)-q(z)I-z\nabla q(z)^\mathsf{T}.
+F(z)=h(z)-z q(z),\qquad
+J(z)=Dh(z)-q(z)I-z\nabla q(z)^\mathsf{T}.
 $$
 
-Multiplication of the normalized equations by $m$ leaves their zeros
-unchanged. On recovery we evaluate the original $f$ on a unit vector.
+The general path translates each polynomial in $h$ independently.
+For symmetric forms the solver uses $m g=\nabla f$ and stores a single
+potential $p=f|_{x_j=1}$ with $m h=\nabla p$ and $m q=\partial_j f|_{x_j=1}$.
+This common scaling leaves the roots unchanged. For a unit representative
+the eigenvalue is $x^\mathsf{T}g(x)$, equal to $f(x)$ in the symmetric case.
 
 ## What closes a box
 
@@ -28,7 +29,7 @@ a depth-first traversal, retaining both children at a split. A completed
 forest with $b$ splits has $2b+n$ nodes and $b+n$ leaves.
 
 The [dense search](../src/separation.jl) maintains an outward-rounded
-Taylor expansion of $p$ and $q$ at each box center. Bisection only changes
+Taylor expansion of the component polynomials or the potential and pivot derivative at each box center. Bisection only changes
 the center in one coordinate, so [translation](../src/taylor.jl) can reuse
 the higher coefficients. The [proposal](../src/proposals.jl) fits a
 bounded linearized residual and rounds its direction to a small integer
@@ -114,8 +115,8 @@ works directly with the monomial supports.
 A successful computation certifies completeness through the decisions
 made during traversal. The stored records support separate checks of
 the isolated zeros, projective identities and output enclosures.
-They do not contain the arithmetic for every excluded box. The benchmark
-uses an independent integer checker for the records.
+They do not contain the arithmetic for every excluded box. The symmetric benchmarks
+use an independent integer checker for the records.
 
 The exact-arithmetic termination and box-count bounds for basic bisection
 do not give a runtime guarantee for this implementation. The finite

@@ -1,4 +1,4 @@
-"""Compare Antipode.jl to the archived C++ and HC.jl runs, with no baseline reruns."""
+"""Compare Antipode.jl to the archived HC.jl runs, with no baseline reruns."""
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -52,13 +52,10 @@ def check(form, run, refs):
     if ok:
         proof = verify(encode(form), run)
         row.update(k=proof["unique"], records=proof["records"], verified=proof["verified"])
-    for label, key in [("cpp", "antipode"), ("hc", "hc")]:
-        ref = refs[key]
-        row[label + "_status"] = ref["status"]
-        row[label + "_seconds"] = ref.get("seconds")
-        row[label + "_agree"] = None
-        if ok and ref["status"] == "OK":
-            row[label + "_agree"] = compare(run["vectors"], ref["vectors"], form["n"])["agree"]
+    ref = refs["hc"]
+    row.update(hc_status=ref["status"], hc_seconds=ref.get("seconds"), hc_agree=None)
+    if ok and ref["status"] == "OK":
+        row["hc_agree"] = compare(run["vectors"], ref["vectors"], form["n"])["agree"]
     return row
 
 
@@ -113,7 +110,7 @@ def section(key, methods, output, source, check_only):
         rows.append(row)
         payloads["inputs/" + filename] = inputs.encode(form)
         payloads[member] = data
-        print(key, name, row["status"], row["k"], row["seconds"], row["cpp_agree"],
+        print(key, name, row["status"], row["k"], row["seconds"],
               row["hc_agree"], row["error"][:120], flush=True)
     if check_only:
         return

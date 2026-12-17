@@ -1,5 +1,5 @@
 # Floating-point proposals carry no logical weight. The integer direction
-# they select must pass a fresh interval test for yᵀ(∇p - z q).
+# they select must pass a fresh interval test for yᵀ(g - z q).
 struct Proposal
     f::Vector{Float64}
     J::Matrix{Float64}
@@ -29,11 +29,11 @@ function project!(p::Proposal, x::Jet, ix::TaylorIndex)
     f, J, y = p.f, p.J, p.y
     q0 = mid(x.q[1])
     @inbounds for j in eachindex(y)
-        f[j] = mid(x.p[j+1]) - x.c[j]*q0
+        f[j] = mid(component(x,ix,1,j)) - x.c[j]*q0
         qj = mid(x.q[j+1])
         for i in eachindex(y)
-            t = mid(x.p[ix.raise[i+1,j]])
-            J[i,j] = (i == j ? 2*t-q0 : t) - x.c[i]*qj
+            t = mid(component(x,ix,j+1,i))
+            J[i,j] = (i == j ? t-q0 : t) - x.c[i]*qj
         end
         norm2 = 0.0
         @simd for i in eachindex(y)

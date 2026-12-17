@@ -1,6 +1,6 @@
 # Antipode.jl
 
-**Antipode.jl** 是一个 Julia 软件包，通过细分实射影空间求实对称张量的全部实 Z-特征对。
+**Antipode.jl** 是一个 Julia 软件包，通过细分实射影空间求一般实张量的全部实 Z-特征对。
 
 [使用指南](docs/guide.md) · [示例](examples/) · [算法原理](docs/method.md) · [English](README.md)
 
@@ -40,3 +40,5 @@ enclosures(result)        # 各特征对的认证区间
 `COMPLETE` 表示已经证明所有实特征方向都已找到，且每个方向只计一次。若返回 `UNRESOLVED`，可通过 `result.reason` 查看原因。
 
 张量输入、多线程和求解器选项见[使用指南](docs/guide.md)。
+
+一般张量用 `zeig(A)`，保留第一个指标。也可以直接用 `zeig(g, x)` 输入向量多项式。没有实特征方向时，认证完成后会返回空列表。见[非对称算例](examples/nonsymmetric.jl)。

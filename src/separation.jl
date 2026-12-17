@@ -32,20 +32,24 @@ function sign_proof!(test::SignTest, y, x::Jet, ix::TaylorIndex, cap, margin, G)
         yw = up(yw + up(abs(y[i])*x.w[i]))
     end
     margin > yw*cap || return false
-    # Coefficients through degree m-1 of yᵀ∇p - (yᵀc + yᵀt)q.
+    # Coefficients through degree m-1 of yᵀg - (yᵀc + yᵀt)q.
     # gain[k,i]*y[i] is an exactly representable integer.
     @inbounds for k in 1:ix.P
         b[k] = (-yc)*x.q[k]
     end
     @inbounds for i in eachindex(y)
         iszero(y[i]) && continue
-        # The coefficients of degree m-1 in the gradient are fixed.
+        # The coefficients of degree m-1 in each component are fixed.
         # They are already enclosed and stored contiguously by column.
         for k in ix.Q+1:ix.P
             b[k] = fused_iv(b[k], y[i], G[k,i])
         end
         for k in 1:ix.Q
-            b[k] = fused_iv(b[k], ix.gain[k,i]*y[i], x.p[ix.raise[k,i]])
+            if x.p isa Box
+                b[k] = fused_iv(b[k], ix.gain[k,i]*y[i], x.p[ix.raise[k,i]])
+            else
+                b[k] = fused_iv(b[k], y[i], x.p[k,i])
+            end
         end
         for k in 1:ix.Q
             j = ix.raise[k,i]
@@ -132,10 +136,10 @@ function face_proof!(test, ix, base)
     return lower > 0
 end
 
-struct DenseSearch
-    iso::Isolator{DenseSystem}
+struct DenseSearch{J<:Jet}
+    iso::Isolator{DenseSystem{J}}
     ix::TaylorIndex
-    layers::Vector{Jet}
+    layers::Vector{J}
     proposal::Proposal
     test::SignTest
     box::Box
